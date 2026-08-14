@@ -114,13 +114,13 @@ namespace APP
             {
                 while (await periodicTimer.WaitForNextTickAsync(cancellationToken) && !cancellationToken.IsCancellationRequested)
                 {
-
-                    Update();
-                    Draw();
                     if (sendToUIThread)
                     {
                         sendSwapChainToUIThread();
                     }
+                    Update();
+                    Draw();
+                    
                 }
             }
             catch (OperationCanceledException) { }
@@ -130,9 +130,9 @@ namespace APP
         void sendSwapChainToUIThread()
         {
             Task.Run(() =>
-            {
-                var coreInput = SwapChainCanvas.CreateCoreIndependentInputSource(InputPointerSourceDeviceKinds.None);
-            }
+                {
+                    var coreInput = SwapChainCanvas.CreateCoreIndependentInputSource(InputPointerSourceDeviceKinds.None);
+                }
             );
             sendToUIThread = false;
         }

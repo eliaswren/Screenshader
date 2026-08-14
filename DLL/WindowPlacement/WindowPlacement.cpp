@@ -25,7 +25,7 @@ BYTE place_window(int *win) {
 
 	// Create workerW window
 	HWND workerW = NULL;
-	if (!EnumWindows(workerW_EnumWindowsProc, (LPARAM)&workerW)) {
+	if (!EnumWindows(workerW_EnumWindowsProc, (LPARAM)&workerW) || !workerW) {
 		// workerW not found. Attempting to initialize workerW
 		SendMessage(progman, 0x052C, (WPARAM)0xD, (LPARAM)0);
 		SendMessage(progman, 0x052C, (WPARAM)0xD, (LPARAM)1);

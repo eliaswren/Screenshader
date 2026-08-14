@@ -1,0 +1,104 @@
+html{
+    background-color: rgb(63, 63, 62);
+}
+
+.text-content{
+    padding:2%;
+    margin-left: 12%;
+    margin-right: 12%;
+    background-color: rgb(211, 211, 211);
+    font-size: 115%;
+    font-family: sans-serif;
+
+}
+
+.intro-text{
+    text-align: ce;
+    padding-left: 5%;
+    padding-right: 5%;
+    font-size: 90%;
+    
+}
+
+h1 {
+    text-align: center;
+    color:rgb(49, 49, 49);
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+    
+}
+
+
+
+h2 {
+    font-size: 125%;
+    color:rgb(53, 53, 52);
+    display: inline;
+    text-decoration: underline;
+}
+
+
+.image-container{
+    display: flex;
+    flex:auto;
+    justify-content: center;
+    align-items: center;
+}
+
+.title-bar{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(to right, rgba(76, 0, 255, 0), rgba(6, 122, 255, 0.1), rgba(235, 158, 158, 0.308), rgba(248, 241, 145, 0.281), rgba(168, 214, 164, 0));
+    border-radius: 15px;
+    font-size: 250%;
+    font-weight: 600;
+    padding: 2%;
+    color:rgb(0, 0, 0)
+}
+
+#worm-img{
+    max-width: 65%;
+}
+
+#spy-1-img{
+    max-width: 90%;
+    border-radius: 6px;
+}
+
+#spy-2-img{
+    max-width: 90%;
+    border-radius: 6px;
+}
+
+#wallpaper-gif{
+    max-width: 85% 
+}
+
+.image-caption{
+    padding-top: 0.5%;
+    font-size: 90%;
+    display: flex;
+    flex:auto;
+    justify-content: center;
+    align-items: center;
+}
+
+a {
+    color: rgb(3, 96, 136);
+    text-decoration: none;
+}
+
+a:hover {
+    color: rgb(39, 148, 199);
+    text-decoration:underline;
+}
+
+#p5render{
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  /*pointer-events: none;*/
+}

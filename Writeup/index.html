@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How to Draw Behind the Desktop Icons in Windows 11</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="Dependencies/Prism/prism.css">
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.13/lib/p5.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.13/lib/addons/p5.sound.min.js"></script>
+</head>
+<body>
+    <div id="p5render"></div>
+    <div class="text-content">
+        <div class="title-bar">
+            How to Draw Behind the Desktop Icons in Windows 11
+        </div>
+        <div class="intro-text">
+            <p>
+                Have you ever wondered how apps like 
+                <a href="https://www.rocksdanister.com/lively/">Lively Wallpaper</a>
+                or 
+                <a href="https://www.wallpaperengine.io/en">Wallpaper Engine</a>
+                allow for animated wallpapers on Windows? If you're anything like me, at some point you tried to set a GIF or video as your wallpaper, only to be met with a mixture of disappointment, confusion, and curiosity when it didn't work. As it turns out, those apps are carefully manipulating the way applications are ordered in Windows in order to set their own content as the desktop wallpaper. 
+                Luckily, with a little bit of code, anyone can do this! In this short writeup, I'll walk through the Windows features that make these apps possible, then show you how to do it for your own program.
+            </p>
+        </div>
+        <hr>
+        <h1>
+            Background Information
+        </h1>
+        <h2>Overview</h2>
+        <p>
+        Before we dive into the specifics, let's make sure the problem we're looking to solve is outlined as clearly as possible. This section will contain background information on how Windows manages the pixels that are displayed to the screen, as well as how that relates to our overall goal of creating an animated wallpaper.
+        </p>
+
+        <h2>History</h2>
+        <p>
+            In older versions of Windows (prior to Windows Vista), applications could draw pixels directly on the screen without any interference from the OS. Although it may seem unusual by modern standards, this strategy was implemented because video cards used to be limited to an extremely small amount of memory, and therefore could only store the current pixels to be displayed. As such, the general pipeline for displaying an image looked a bit like this:
+
+            <ol>
+                <li>The processor decides what is to be drawn onto the screen.</li>
+                <li>The processor copies that information to the buffer on the video card.</li>
+                <li>Since the buffer represents everything currently displayed on-screen, the display instantly updates to show the new information. </li>
+            </ol> 
+
+            Unfortunately, this methodology caused all sorts of trouble. For instance, if a window was moved while the app was crashing, overloaded, or unresponsive, the app would ignore the messages from the OS meant to remove its previously drawn position. Instead, it would just copy the most recently displayed frame of the application into each new location which it was moved to. The (in)famous “ghosting” issues of earlier Windows versions was a result of exactly this problem!
+        </p>
+        <div class="image-container">
+            <img src="./img/error-worm.png" id="worm-img">
+        </div>
+        <div class="image-caption">
+                Source:&nbsp; <a href="https://ybenbihi.github.io/windows-error-worm/">ybenbihi.github.io/windows-error-worm/</a>
+        </div>
+
+        <p>
+            Luckily, Windows Vista introduced a feature called the Desktop Window Manager (or DWM) to combat ghosting, flickering, and other related issues. Instead of allowing applications to draw directly to the screen, the DWM would redirect their drawing to an off-screen surface, which would then be pushed to the display only when the OS decided it was proper to do so. 
+        </p>
+        
+        <p>
+            So how exactly does it go about this? Well, the DWM allows each window to be drawn to its own unique buffer, which means that the OS constantly knows what a window should look like, even if it's covered up by other windows. It then “composes” the buffers by overlaying them and handling any necessary effects (e.g. transparency). Notably, the DWM constantly deals with layers and the ordering of windows. As part of the composition process, it decides if a window should be visible based on its Z-Order, which is really just a fancy word for the number of windows behind any other given window. As such, the window with the highest Z-Order is presented first, and overlaps other windows with lower Z-Orders. 
+        </p>
+
+        <p>
+            So let's recap: In short, the DWM decides two important things:
+
+            <ol>
+                <li>Whether or not our window is visible</li>
+                <li>What elements are placed in front of and behind it</li>
+            </ol>
+
+            You may be wondering how this relates to animated wallpapers, so here's a little secret - those apps that I mentioned earlier aren't actually changing your wallpaper at all, they're just placing their program at a very precise spot in the Z-Order as to place it over the wallpaper but behind the desktop icons! So that's our goal: convince the DWM to put our app in between the desktop icons and the wallpaper, and then simply put our “animated wallpaper” (AKA regular animations) inside of our app. 
+        </p>
+
+
+        <h1> How It's Done </h1>
+        <h2> Overview</h2>
+        <p>To reach our end goal of convincing the DWM to place our window below the desktop icons, we'll need to write some code. Our language of choice will be C++, and we'll be making extensive use of the &lt;Windows.h&gt; header to interface with the operating system. We'll also want to take advantage of Microsoft's Spy++, which is a tool included with the Visual Studio IDE that allows us to see a simple representation of our system's processes.</p>
+        <p>A little more context before we begin: The windows desktop is managed by a process called “Progman” (short for “Program Manager”). If you open Spy++ and scroll all the way down, you'll find it at the very bottom, called “'Program Manager' Progman“. If you expand the children of this process, you'll see a child process called “SHELLDLL_DefView”, which has a child process of its own called “'FolderView' SysListView32”. These two children of Progman represent the icons displayed on the desktop! So our ultimate goal will be to make our process a descendant of Program Manager, and ensure that it sits below SHELLDLL_DefView in the Z-Order. </p>
+        <div class="image-container">
+            <img src="./img/Spy-output-1.png" id="spy-1-img">
+        </div>
+        <div class="image-caption">
+                Do you notice Progman, SHELLDLL_DefView, and SysListView32 at the bottom of the list?
+        </div>
+        <h2>The Fun Part</h2>
+        <p>To make our window a child of Progman that sits below SHELLDLL_DefView, we first need to get the handle to the Progman window. Luckily, the windows.h header provides all sorts of functions for this type of thing, so we can find Progman extremely easily: </p>
+
+        <pre><code class="language-cpp">#include &lt;Windows.h&gt; 
+
+bool place_window(HWND our_window_handle) {
+    // Get the window handle for progman
+    HWND progman = FindWindowA(“Progman”, NULL);
+    if (!Progman) { return false; }
+}
+</code></pre>
+
+    <p>Now we have the HWND (or Handle to a Window) for Progman! In the screenshot above, do you notice how there are a few windows simply called “WorkerW”? These are just small windows used for miscellaneous tasks around the OS. Our next step is to create a WorkerW window as a child of Progman. We need to make sure we hold on to the handle to the WorkerW window as well -  we'll need it very soon! </p>
+    <pre><code class="language-cpp">static BOOL CALLBACK workerW_EnumWindowsProc(HWND hwnd, LPARAM lParam) {
+	if (!FindWindowEx(hwnd, NULL, L"SHELLDLL_DefView", NULL)) {
+		return TRUE;
+	}
+	// If code executes beyond this point, the current HWND will be program manager
+	HWND* input = (HWND*)lParam; 
+	*input = FindWindowEx(hwnd, NULL, L"WorkerW", NULL);
+	// At this point, if *input is not NULL, then WorkerW has been found
+	return FALSE;
+}
+
+bool place_window(HWND our_window_handle) {
+	// . . . &lt;-- this represents all previously written code for the given function  
+	HWND workerW = NULL;
+	if (!EnumWindows(workerW_EnumWindowsProc, (LPARAM)&workerW) || !workerW) {
+		// WorkerW window not found. Attempting to create new WorkerW window.
+        SendMessage(progman, 0x052C, (WPARAM)0xD, (LPARAM)0);
+		SendMessage(progman, 0x052C, (WPARAM)0xD, (LPARAM)1);
+		EnumWindows(workerW_EnumWindowsProc, (LPARAM)&workerW);
+	}
+	if (!workerW) { return false; }
+}
+</code></pre>
+
+    <p>In the code block above, we check to see if the workerW window has already been created, and if not, we send a few messages to Progman in order to ask it to create the window. We then attempt to assign its handle to our workerW variable. Lastly, we check to make sure our workerW variable isn't null - if it is, we know that Progman encountered some issue when creating the WorkerW child window. </p>
+    <p>Side note - I'm not the one who came up with those SendMessage commands, some people much smarter than me figured them out and then wrote about them <a href="https://web.archive.org/web/20250629084323/https://www.codeproject.com/articles/856020/draw-behind-desktop-icons-in-windows-plus">here</a></p>
+    <p>At this point, we're just about ready to place our app under the wallpaper! To do so, we just need to set our content window as a child of the recently created WorkerW window. However, before doing so, I like to do a few small changes to the window attributes just to make sure everything displays smoothly.</p>
+    <p>Our first change will be applying the extended style WS_EX_NOREDIRECTIONBITMAP to our window. My understanding of how the DWM decides whether or not to display content in a window gets a bit shaky here, so my reasoning for this step can be found in the “Difficulties, Restrictions, and Workarounds” section under “Composition Requirements, Graphics APIs, and Window Styles”. For now, all you need to know is that this isn't strictly necessary, and could possibly cause your program to display nothing at all. Windows is also a bit picky about what extended styles it allows, so trying to force this style onto your program might just result in no changes.</p>
+    <pre><code class="language-cpp">static void pushStyleChanges(HWND hwnd) {
+    // SetWindowPos() is used here to reload windows after changing the styles on them. 
+    // The flags provided guarantee that it's not moved, resized, or shifted in the Z order.
+	SetWindowPos(hwnd, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+}
+
+bool place_window(HWND our_window_handle) {
+	// . . .
+	LONG_PTR ex_style = GetWindowLongPtr(our_window_handle, GWL_EXSTYLE);
+	if (ex_style != (ex_style | WS_EX_NOREDIRECTIONBITMAP)) {
+		SetWindowLongPtr(our_window_handle, GWL_EXSTYLE, ex_style | WS_EX_NOREDIRECTIONBITMAP);
+		pushStyleChanges(our_window_handle);
+	}
+}
+</code></pre>
+    
+    <p>Our next block of code is a similar small style change - To guarantee that the window entirely covers up the wallpaper, we'll be checking for the WS_EX_LAYERED window style, and then changing the default opacity to 100% if it's present. If your goal is to make an overlay for the wallpaper, you can feel free to skip this step. </p>
+    <pre><code class="language-cpp">bool place_window(HWND our_window_handle) {
+	// . . .
+	if (ex_style != (ex_style | WS_EX_LAYERED)) {
+		SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+	}
+}</code></pre>
+
+    <p>Now we're finally ready to put our window under the desktop icons!</p>
+    <pre><code class="language-cpp">bool place_window(HWND our_window_handle) {
+	// . . .
+	SetParent(our_window_handle, workerW);
+	ShowWindow(our_window_handle, SW_SHOW);
+}</code></pre>
+
+    <p>If you check Spy++, you should notice that your window is now a child of the WorkerW window under Progman! If the window's positioning has been messed up by this step, you can fix it with a simple call to <a href="https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos">SetWindowPos()</a> before calling ShowWindow. </p>
+
+    <div class="image-container">
+            <img src="./img/Spy-output-2.png" id="spy-2-img">
+        </div>
+        <div class="image-caption">
+                Now we have a WorkerW child under Progman, and our content window under WorkerW! 
+    </div>
+
+     <p>If you've made it this far, congratulations! Hopefully this has been somewhat helpful (or at least interesting!). Hopefully, your window is now successfully placed under the desktop icons! If you're having trouble, make sure to check the window positions within Spy++. A simple SetWindowPos() call could be all you need!</p>
+
+    <div class="image-container">
+            <img src="./img/wallpaper.gif" id="wallpaper-gif">
+        </div>
+        <div class="image-caption">
+            The Final Result! (From my program&nbsp;<a href="https://github.com/eliaswren/Screenshader">ScreenShader</a>)
+    </div>
+
+    <hr>
+    <h1>Difficulties, Restrictions, and Workarounds</h1>
+    <h2>Overview</h2>
+    <p>I encountered a ton of issues while trying to build an application that could run custom shader code as my desktop wallpaper (which you can see in the gif above). I've listed out some of the more difficult ones below. Please note that my understanding of this part is still a bit shaky, and this information is mostly just extrapolated from research done while solving somewhat niche coding problems.</p>
+
+    <h2>Composition Requirements, Graphics APIs, and Window Styles</h2>
+    <p>When I first started my project, I was working with win32 and OpenGL instead of WinUI and Direct3D11. I spent embarrassingly long figuring out how to set everything up, only to come across a whole host of issues when placing my window under the desktop icons. First it was moved offscreen, then it was invisible, then it was completely grey. My ultimate takeaways were as follows: 
+
+        <ul>
+            <li>
+                OpenGL isn't as tightly integrated with Windows as DirectX, so it didn't work well for me when placed in such a weird spot. Someone with more graphics programming knowledge than me might be able to figure out how to get it to work, but for my purposes it was a dead end. 
+            </li>
+            <li>
+                Windows' Composition (or “DirectComposition” for older versions) API is the easiest way to guarantee that your content window plays nice with the DWM. OpenGL doesn't support Composition and it can be a bit tricky to set it up properly with win32, but luckily WinUI and DirectX support it perfectly! 
+            </li>
+            <li>
+                The window style WS_EX_NOREDIRECTIONBITMAP can be applied to prevent a window from allocating an off-screen redirection surface for itself. This is ideal for me because I use a Direct3D11 swapchain for my content window, but for others it might not be necessary. 
+            </li>
+        </ul>
+    </p>
+
+    <h2>Optimizing for WinUI and Direct3D11</h2>
+    <p>When making my desktop shader renderer app, I followed the first section of this
+        <a href="https://juhakeranen.com/winui3/index.html">fantastic tutorial</a> from <a href="https://juhakeranen.com/">Juha Keränen</a>
+        to learn how to link Direct3D11 to a WinUI SwapChainPanel in order to create the content window for my application. Unfortunately, the SwapChainPanel seemed to freeze quite often, which required a host of optimizations to (mostly) mitigate. If you encounter a similar issue, here are some small optimizations which greatly helped reduce stuttering in my case:
+        <ol>
+            <li>
+                Sending the SwapChainPanel to its own UI thread: This was done by calling <a href="https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.controls.swapchainpanel.createcoreindependentinputsource">CreateCoreIndependentInputSource()</a> from within <a href="https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.run">Task.Run()</a> on my SwapChainPanel directly before the first iteration of my draw loop. 
+            </li>
+            <li>
+                Switching from the tutorial's recommended 
+                <a href="https://learn.microsoft.com/en-us/dotnet/api/system.windows.threading.dispatchertimer">DispatchTimer</a>
+                to a 
+                <a href="https://learn.microsoft.com/en-us/dotnet/api/system.threading.periodictimer?view=net-10.0">PeriodicTimer</a> initialized once again within a call to Task.Run(). Using this timer allowed for all of the timing, updates, and draw calls to be completed from a separate thread than the application's UI. 
+            </li>
+            <li>
+                In the tutorial, constants are passed to shaders with the 
+                <a href="https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-updatesubresource">UpdateSubresource()</a> function. 
+                I tested using <a href="https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-map">Map()</a> instead, 
+                but found that it caused some frames to be presented too early, resulting in a bit of stuttering. Sticking to UpdateSubresource() seems to be the move (at least in my case).
+            </li>
+        </ol>
+        I also found that my program tended to stutter less when the GPU was forced into a higher performance state from some other program (e.g. OBS studio when taking screen recordings), but I decided it wasn't worth it to force the GPU to use more power than it deemed necessary. 
+    </p>
+    </div>
+
+    <script src="Dependencies/Prism/prism.js"></script>
+    <script src="Dependencies/P5js/sketchtest.js"></script>
+</body>
+</html>
