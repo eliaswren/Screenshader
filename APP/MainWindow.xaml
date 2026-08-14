@@ -22,15 +22,6 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-
-        <!--<TextBox x:Name="textEditor"
-             AcceptsReturn="True"
-             TextWrapping="NoWrap"
-             PlaceholderText="PLACEHOLDER: HLSL Code goes here"
-             Header=""
-             ScrollViewer.VerticalScrollBarVisibility="Auto"
-             Grid.Column="0"
-             Loaded="textEditor_Loaded"/>-->
         <RichEditBox x:Name="textEditor"
                      AcceptsReturn="True"
                      TextWrapping="NoWrap"
@@ -49,23 +40,4 @@
             <Button x:Name="UpdateShaderButton" Click="UpdateShaderButton_Click" Content="Update"/>
         </StackPanel>
     </Grid>        
-
-
-    <!--
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <Button x:Name="launchWindowButton" Click="LaunchWindowButton_Click" Content="Open" Grid.Row="0" Grid.Column="0"/>
-        <Button x:Name="CloseWindowButton" Click="CloseWindowButton_Click" Content="Close" Grid.Row="0" Grid.Column="1"/>
-        <Button x:Name="UpdateShaderButton" Click="UpdateShaderButton_Click" Content="Update" Grid.Row="0" Grid.Column="2"/>
-    </Grid>
-    -->
 </Window>

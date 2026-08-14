@@ -1,5 +1,5 @@
 # Screenshader
-Screenshader is a desktop HLSL shader renderer built with WinUI3, WinAPI, and Direct3D11 using Vortice.D3D11. It supports live editing of code through a WinUI RichEditBox, as well as hot-reloading of shaders in the active Direct3D11 content window. 
+Screenshader is a desktop HLSL shader renderer built with WinUI3, WinAPI, and Direct3D11. It supports live editing of code through a WinUI RichEditBox, as well as hot-reloading of shaders in the active Direct3D11 content window. 
 
 For more information on how screenshader places an animated content window behind the desktop icons, please take a look at the [short writeup](https://eliaswren.com/Screenshader-Writeup/) I did on the topic!
 

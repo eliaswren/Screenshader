@@ -41,9 +41,8 @@ namespace APP
         private ID3D11Debug? iD3D11Debug;
         private bool sendToUIThread = true;
         private DateTimeOffset firstUpdate;
-        int frameCount = 0;
+        private int frameCount = 0;
         private ID3D11Buffer constantBuffer;
-        private ID3D11Buffer uniformBuffer;
         [StructLayout(LayoutKind.Sequential, Pack = 16)]
         private struct ConstantBufferData
         {
@@ -85,11 +84,12 @@ namespace APP
             constantBuffer.Dispose();
             cts.Dispose();
 
-
-            //iD3D11Debug.ReportLiveDeviceObjects(
-            //    ReportLiveDeviceObjectFlags.Detail |
-            //    ReportLiveDeviceObjectFlags.IgnoreInternal);
-            //iD3D11Debug.Dispose();
+#if DEBUG
+            iD3D11Debug?.ReportLiveDeviceObjects(
+                ReportLiveDeviceObjectFlags.Detail |
+                ReportLiveDeviceObjectFlags.IgnoreInternal);
+            iD3D11Debug?.Dispose();
+#endif
             GC.Collect();
         }
 
@@ -98,8 +98,6 @@ namespace APP
             CreateSwapChain();
             CreateResources();
             SetRenderState();
-            //timer.Start();
-            //threadTimer.Change(0, 1000 / 100);
             cts = new CancellationTokenSource();
             await Task.Run(async () =>
             {
@@ -158,13 +156,6 @@ namespace APP
             ConstantBufferData data = new ConstantBufferData();
             data.bufferFrame = frameCount;
             data.bufferTime = (int)elapsedTimeSpan.TotalMilliseconds;
-
-            // TESTING: using theoretically faster .Map() than .UpdateSubresource(). MUST UPDATE CreateResources and SetRenderState to use.
-            /*
-            var uniformBufferMapped = deviceContext.Map(uniformBuffer, 0, MapMode.WriteDiscard, Vortice.Direct3D11.MapFlags.None);
-            Marshal.StructureToPtr(data, uniformBufferMapped.DataPointer, false);
-            deviceContext.Unmap(uniformBuffer, 0);
-            */
             deviceContext.UpdateSubresource(data, constantBuffer);
         }
 
@@ -174,7 +165,6 @@ namespace APP
             deviceContext.ClearRenderTargetView(renderTargetView, canvasColor);
             deviceContext.DrawIndexed(3, 0, 0);
             swapChain.Present(1, PresentFlags.None);
-            //swapChain.Present(0, PresentFlags.DoNotWait);
         }
 
         private void InitializeDirectX()
@@ -196,7 +186,7 @@ namespace APP
             ID3D11DeviceContext tempContext;
             DeviceCreationFlags deviceCreationFlags = DeviceCreationFlags.BgraSupport;
 #if DEBUG  
-            //deviceCreationFlags |= DeviceCreationFlags.Debug;
+            deviceCreationFlags |= DeviceCreationFlags.Debug;
 #endif
 
             //Searching for dedicated gpu
@@ -225,8 +215,9 @@ namespace APP
             device = tempDevice;
             deviceContext = tempContext;
             adapter?.Dispose();
-
-            //iD3D11Debug = device.QueryInterfaceOrNull<ID3D11Debug>();
+#if DEBUG
+            iD3D11Debug = device.QueryInterfaceOrNull<ID3D11Debug>();
+#endif
             dxgiDevice = device.QueryInterface<IDXGIDevice>();
         }
 
@@ -248,9 +239,7 @@ namespace APP
                 Scaling = Scaling.Stretch,
                 AlphaMode = Vortice.DXGI.AlphaMode.Premultiplied,
                 Flags = SwapChainFlags.FrameLatencyWaitableObject,
-                // TESTING
                 SwapEffect = SwapEffect.FlipSequential
-                //SwapEffect = SwapEffect.FlipDiscard
             };
 
             IDXGIAdapter1 dxgiAdapter = dxgiDevice.GetParent<IDXGIAdapter1>();
@@ -282,7 +271,6 @@ namespace APP
 
         private void CreateResources()
         {
-            //string shaderFile = Path.Combine(AppContext.BaseDirectory, "Shader.hlsl");
             string vertexShaderFile = Path.Combine(AppContext.BaseDirectory, "VertexShader.hlsl");
             string pixelShaderFile = Path.Combine(AppContext.BaseDirectory, "PixelShader.hlsl");
 
@@ -324,19 +312,8 @@ namespace APP
             };
             inputLayout = device.CreateInputLayout(inputElements, vertexShaderByteCode.Span);
 
-            // BUFFER TESTING
             var constantBufferDescription = new BufferDescription((uint)Marshal.SizeOf<ConstantBufferData>(), BindFlags.ConstantBuffer);
             constantBuffer = device.CreateBuffer(constantBufferDescription);
-
-            // .Map() Testing
-            /*
-            var uniformBufferDescription = new BufferDescription(
-                (uint)Marshal.SizeOf<ConstantBufferData>(), 
-                BindFlags.ConstantBuffer, 
-                ResourceUsage.Dynamic, 
-                CpuAccessFlags.Write);
-            uniformBuffer = device.CreateBuffer(uniformBufferDescription);
-            */
         }
 
         private void SetRenderState()
@@ -370,11 +347,8 @@ namespace APP
 
             // Binding the buffer to slot 0 for the pixel shader
             deviceContext.PSSetConstantBuffers(0, new[] { constantBuffer });
-            // .Map() Testing
-            //deviceContext.PSSetConstantBuffers(0, new[] { uniformBuffer });
         }
 
-        // Currently not easily debuggable
         public void SignalPixelShaderUpdate(string pixelShaderPath)
         {
             pixelFilePath = pixelShaderPath;
@@ -391,7 +365,6 @@ namespace APP
                 Debug.Write("\n\nUpdating pixel shader: ");
                 Debug.WriteLine(pixelShaderPath);
                 ReadOnlyMemory<byte> pixelShaderByteCode = Compiler.CompileFromFile(pixelShaderPath, pixelEntryPoint, pixelProfile);
-                //ReadOnlyMemory<byte> pixelShaderByteCode = Compiler.Compile(await FileIO.ReadTextAsync(pixelFile), pixelEntryPoint, "PixelShaderSourceName.hlsl",pixelProfile);
                 pixelShader = device.CreatePixelShader(pixelShaderByteCode.Span);
                 deviceContext.PSSetShader(pixelShader, null, 0);
             }

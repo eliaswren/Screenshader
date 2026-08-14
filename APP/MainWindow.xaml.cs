@@ -1,36 +1,13 @@
-using Microsoft.UI;
 using Microsoft.UI.Text;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using Microsoft.Windows.AppLifecycle;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
-using System.Threading.Tasks;
-using Windows.ApplicationModel.Core;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 using Windows.Storage;
-using Windows.Storage.Streams;
-
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
 
 namespace APP
 {
-    /// <summary>
-    /// An empty window that can be used on its own or navigated to within a Frame.
-    /// </summary>
     public sealed partial class MainWindow : Window
     {
         private ContentWindow? newWindow = null;
@@ -70,19 +47,13 @@ namespace APP
             {
                 presenter.SetBorderAndTitleBar(hasBorder: false, hasTitleBar: false);
                 newWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(minWidth + 16, minHeight + 17));
-                //window.AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(minWidth, minHeight));
-                //presenter.PreferredMinimumWidth = minWidth;
-                //presenter.PreferredMinimumHeight = minHeight;
-                //presenter.IsResizable = false;
-                //presenter.Maximize();
             }
 
             IntPtr HWND = WinRT.Interop.WindowNative.GetWindowHandle(App.renderWindow);
             place_window(HWND);
             newWindow.Activate();
         }
-
-        // Todo: Fix taskbar remaining thing and research winUI3 Window memory leak resolution. 
+ 
         private void CloseWindowButton_Click(object sender, RoutedEventArgs e)
         {
             if (newWindow == null) { return; }
