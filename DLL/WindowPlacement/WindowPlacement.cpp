@@ -5,10 +5,17 @@ static BOOL CALLBACK workerW_EnumWindowsProc(HWND hwnd, LPARAM lParam)  {
 	if (!FindWindowEx(hwnd, NULL, L"SHELLDLL_DefView", NULL)) {
 		return TRUE;
 	}
-	// If code executes beyond this point, the given HWND will be program manager
+	// Search top-level siblings after the window hosting the desktop icons.
 	HWND* input = (HWND*)lParam;
-	*input = FindWindowEx(hwnd, NULL, L"WorkerW", NULL);
-	// At this point, if *input != NULL workerW has been found
+	HWND workerW = FindWindowEx(NULL, hwnd, L"WorkerW", NULL);
+	// Some Explorer layouts place WorkerW inside the icon host (Progman).
+	if (!workerW) {
+		workerW = FindWindowEx(hwnd, NULL, L"WorkerW", NULL);
+	}
+	if (!workerW) {
+		return TRUE;
+	}
+	*input = workerW;
 	return FALSE;
 }
 
@@ -25,7 +32,9 @@ BYTE place_window(int *win) {
 
 	// Create workerW window
 	HWND workerW = NULL;
-	if (!EnumWindows(workerW_EnumWindowsProc, (LPARAM)&workerW) || !workerW) {
+	// The callback deliberately stops enumeration when it captures WorkerW.
+	EnumWindows(workerW_EnumWindowsProc, (LPARAM)&workerW);
+	if (!workerW) {
 		// workerW not found. Attempting to initialize workerW
 		SendMessage(progman, 0x052C, (WPARAM)0xD, (LPARAM)0);
 		SendMessage(progman, 0x052C, (WPARAM)0xD, (LPARAM)1);
@@ -42,16 +51,17 @@ BYTE place_window(int *win) {
 		pushStyleChanges(window);
 	}
 
-	// If window has the layered attribute, change the default opacity to 100%
-	// TEST: I low key have no clue if this is necessary. It might actually be a hindrance if anyone wants to make see through stuff?
-	if (ex_style != (ex_style | WS_EX_LAYERED)) {
-		SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
-	}
+	// Configure a borderless child before reparenting. Preserve other styles,
+	// including the clipping flags used by the window's rendering hierarchy.
+	LONG_PTR style = GetWindowLongPtr(window, GWL_STYLE);
+	style = (style | WS_CHILD) & ~(static_cast<LONG_PTR>(WS_POPUP) |
+		WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
+	SetWindowLongPtr(window, GWL_STYLE, style);
 
-	// Place the window under workerW 
+	// Place the window under workerW and recalculate its nonclient area.
 	SetParent(window, workerW);
-	// TEST: there may need to be a repositioning call here with SetWindowPos(...)
-	SetWindowPos(window, NULL, -8, -9, 1920, 1080, SWP_NOZORDER | SWP_NOSIZE);
+	// Use the render size without the caller's former nonclient-frame padding.
+	SetWindowPos(window, NULL, 0, 0, 1920, 1080, SWP_NOZORDER | SWP_FRAMECHANGED);
 	ShowWindow(window, SW_SHOW);
 	return (BYTE)true;
 }
