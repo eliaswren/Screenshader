@@ -1,3 +1,6 @@
+# TEST BRANCH
+This is a testing branch of Screenshader meant specifically for feature development using agentic coding tools. If features from the testing branch make their way to main, the README will be updated to specify as such.
+
 # Screenshader
 Screenshader is a desktop HLSL shader renderer built with WinUI3, WinAPI, and Direct3D11. It supports live editing of code through a WinUI RichEditBox, as well as hot-reloading of shaders in the active Direct3D11 content window. 
 
